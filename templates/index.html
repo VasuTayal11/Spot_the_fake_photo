@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spot the Fake Photo</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap');
+
+        :root {
+            --bg-color: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --primary: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.15) 0%, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        h1 {
+            font-weight: 700;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #60a5fa, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: #94a3b8;
+            margin-bottom: 2rem;
+        }
+
+        .container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 800px;
+            width: 90%;
+        }
+
+        .video-wrapper {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            background: #000;
+            margin-bottom: 1.5rem;
+            width: 100%;
+            max-width: 640px;
+            aspect-ratio: 4/3;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror effect */
+        }
+
+        .overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            backdrop-filter: blur(8px);
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+
+        .overlay.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .overlay.real {
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #34d399;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .overlay.screen {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #f87171;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        button.primary {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .prob-bar-container {
+            width: 100%;
+            max-width: 640px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .prob-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #10b981, #ef4444);
+            transition: width 0.3s ease;
+        }
+
+        .status-text {
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            font-weight: 300;
+        }
+
+        /* Pulse animation for scanning */
+        @keyframes scan {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        .scanning {
+            animation: scan 2s infinite;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Spot the Fake Photo</h1>
+    <p class="subtitle">Real-time fraud detection using texture analysis</p>
+
+    <div class="container">
+        <div class="video-wrapper">
+            <video id="videoElement" autoplay playsinline></video>
+            <div id="resultOverlay" class="overlay">REAL</div>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn" class="primary">Start Camera</button>
+            <button id="scanBtn" disabled>Scan Now</button>
+        </div>
+
+        <div class="prob-bar-container">
+            <div id="probBar" class="prob-bar"></div>
+        </div>
+        <div id="statusText" class="status-text">Ready to connect to camera.</div>
+    </div>
+
+    <!-- Hidden canvas for capturing frames -->
+    <canvas id="canvas" style="display: none;"></canvas>
+
+    <script>
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvas');
+        const startBtn = document.getElementById('startBtn');
+        const scanBtn = document.getElementById('scanBtn');
+        const resultOverlay = document.getElementById('resultOverlay');
+        const probBar = document.getElementById('probBar');
+        const statusText = document.getElementById('statusText');
+
+        let stream = null;
+        let scanInterval = null;
+
+        startBtn.addEventListener('click', async () => {
+            if (stream) {
+                // Stop camera
+                stream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                stream = null;
+                startBtn.textContent = 'Start Camera';
+                startBtn.classList.add('primary');
+                scanBtn.disabled = true;
+                stopAutoScan();
+                statusText.textContent = "Camera disconnected.";
+                resultOverlay.classList.remove('show');
+            } else {
+                // Start camera
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } } 
+                    });
+                    video.srcObject = stream;
+                    startBtn.textContent = 'Stop Camera';
+                    startBtn.classList.remove('primary');
+                    scanBtn.disabled = false;
+                    statusText.textContent = "Camera active. Starting auto-scan...";
+                    
+                    // Wait for video to be ready
+                    video.onloadedmetadata = () => {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        startAutoScan();
+                    };
+                } catch (err) {
+                    console.error("Error accessing camera:", err);
+                    statusText.textContent = "Error accessing camera. Please allow permissions.";
+                }
+            }
+        });
+
+        scanBtn.addEventListener('click', captureAndPredict);
+
+        function startAutoScan() {
+            video.classList.add('scanning');
+            // Scan every 1 second
+            scanInterval = setInterval(captureAndPredict, 1000);
+        }
+
+        function stopAutoScan() {
+            video.classList.remove('scanning');
+            if (scanInterval) clearInterval(scanInterval);
+        }
+
+        async function captureAndPredict() {
+            if (!stream) return;
+
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Get base64 image
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: dataUrl })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    statusText.textContent = "Error: " + data.error;
+                    return;
+                }
+
+                const prob = data.probability;
+                const result = data.result;
+
+                // Update UI
+                probBar.style.width = `${prob * 100}%`;
+                
+                resultOverlay.textContent = result;
+                resultOverlay.className = `overlay show ${result.toLowerCase()}`;
+                
+                const confidence = Math.max(prob, 1 - prob) * 100;
+                statusText.textContent = `Analysis complete: ${confidence.toFixed(1)}% confidence it's ${result}.`;
+
+            } catch (err) {
+                console.error("Prediction error:", err);
+                statusText.textContent = "Network error connecting to backend.";
+            }
+        }
+    </script>
+</body>
+</html>
